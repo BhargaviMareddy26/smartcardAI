@@ -1,0 +1,338 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated SmartCard AI user profile and financial/language preferences isolated per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display full name of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "User email address (PII, accessible only by owner)."
+        },
+        "occupation": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User occupation or role."
+        },
+        "employmentType": {
+          "type": "string",
+          "enum": ["Salaried", "Self-Employed", "Student", "No Regular Income", "Retired"],
+          "description": "Primary employment category."
+        },
+        "monthlyIncome": {
+          "type": "number",
+          "description": "Estimated monthly income in INR."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "te"],
+          "description": "Preferred UI and advisor language."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "occupation",
+        "employmentType",
+        "monthlyIncome",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConversationSummary": {
+      "title": "ConversationSummary",
+      "description": "Metadata and latest profile context for a saved AI Card Advisor conversation belonging to a user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Unique conversation identifier."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User-editable or auto-generated conversation title."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te"],
+          "description": "Language of the conversation."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Number of persisted messages in the conversation."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short sanitized preview of the latest message."
+        },
+        "extractedProfile": {
+          "type": "object",
+          "description": "Optional latest extracted financial profile snapshot for resuming context."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of conversation creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "language",
+        "messageCount",
+        "lastMessagePreview",
+        "extractedProfile",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "Single sanitized user or assistant turn within a user's AI Card Advisor conversation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Unique message identifier."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "conversationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Parent conversation ID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Sender role."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000,
+          "description": "Sanitized message text (no PAN/card/CVV/PIN/OTP)."
+        },
+        "timestampLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Formatted display timestamp."
+        },
+        "sequence": {
+          "type": "integer",
+          "description": "Monotonic message order index within conversation."
+        },
+        "responseMeta": {
+          "type": "object",
+          "description": "Structured recommendation metadata attached to assistant messages, or null for user messages."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was recorded."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "conversationId",
+        "role",
+        "content",
+        "timestampLabel",
+        "sequence",
+        "responseMeta",
+        "createdAt"
+      ]
+    },
+    "FavouriteCard": {
+      "title": "FavouriteCard",
+      "description": "A card bookmarked to a user's personal favourites list.",
+      "type": "object",
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Catalog card identifier."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": ["cardId", "userId", "savedAt"]
+    },
+    "SavedRecommendation": {
+      "title": "SavedRecommendation",
+      "description": "A ranked AI recommendation snapshot saved by the user for later review on their dashboard.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Unique saved recommendation ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Recommended card ID."
+        },
+        "cardName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Recommended card name."
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Issuer bank name."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Card category."
+        },
+        "suitabilityScore": {
+          "type": "number",
+          "description": "AI suitability match score (0-100)."
+        },
+        "matchSummary": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Summary of why the card matched."
+        },
+        "reasons": {
+          "type": "array",
+          "description": "Up to 5 matching reasons."
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional source conversation ID."
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when bookmarked."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "cardId",
+        "cardName",
+        "bankName",
+        "category",
+        "suitabilityScore",
+        "matchSummary",
+        "reasons",
+        "conversationId",
+        "savedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences, strictly readable and writable only by the matching authenticated user."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ConversationSummary" },
+      "description": "Per-user AI Card Advisor conversation headers."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ConversationMessage" },
+      "description": "Sanitized messages and AI recommendation snapshots inside a user conversation."
+    },
+    "/users/{userId}/favourites/{cardId}": {
+      "schema": { "$ref": "#/entities/FavouriteCard" },
+      "description": "Per-user favourite cards synchronized across devices."
+    },
+    "/users/{userId}/savedRecommendations/{recId}": {
+      "schema": { "$ref": "#/entities/SavedRecommendation" },
+      "description": "Per-user bookmarked AI card recommendation snapshots."
+    }
+  }
+}

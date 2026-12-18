@@ -1,0 +1,6 @@
+{
+  "name": "SmartCard AI",
+  "description": "AI-powered Indian payment card recommendation agent, comparator, eligibility estimator, and savings calculator.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,342 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function userExistsAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function conversationExistsAfter(userId, conversationId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId));
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'te'];
+    }
+
+    function isValidEmploymentType(emp) {
+      return emp is string && emp in ['Salaried', 'Self-Employed', 'Student', 'No Regular Income', 'Retired'];
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 254 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.fullName is string
+        && data.fullName.size() >= 1
+        && data.fullName.size() <= 100
+        && isValidEmail(data.email)
+        && data.occupation is string
+        && data.occupation.size() <= 120
+        && isValidEmploymentType(data.employmentType)
+        && (data.monthlyIncome is int || data.monthlyIncome is float)
+        && data.monthlyIncome >= 0
+        && data.monthlyIncome <= 100000000
+        && isValidLanguage(data.preferredLanguage)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfileSnapshot(p) {
+      return p == null || (
+        p is map
+        && p.keys().hasAll([
+          'occupation', 'employmentType', 'monthlyIncome', 'primaryNeeds',
+          'travelPattern', 'onlineShoppingFocus', 'fuelFocus', 'transitFocus',
+          'internationalFocus', 'lowFeePreference', 'noIncomeOrPrepaidNeeded', 'fdBackedOpen'
+        ])
+        && p.keys().hasOnly([
+          'occupation', 'employmentType', 'monthlyIncome', 'primaryNeeds',
+          'travelPattern', 'onlineShoppingFocus', 'fuelFocus', 'transitFocus',
+          'internationalFocus', 'lowFeePreference', 'noIncomeOrPrepaidNeeded', 'fdBackedOpen'
+        ])
+        && p.occupation is string && p.occupation.size() <= 120
+        && isValidEmploymentType(p.employmentType)
+        && (p.monthlyIncome is int || p.monthlyIncome is float) && p.monthlyIncome >= 0 && p.monthlyIncome <= 100000000
+        && p.primaryNeeds is list && p.primaryNeeds.size() <= 10 && (p.primaryNeeds.size() == 0 || p.primaryNeeds[0] is string)
+        && p.travelPattern is string && p.travelPattern.size() <= 160
+        && p.onlineShoppingFocus is bool
+        && p.fuelFocus is bool
+        && p.transitFocus is bool
+        && p.internationalFocus is bool
+        && p.lowFeePreference is bool
+        && p.noIncomeOrPrepaidNeeded is bool
+        && p.fdBackedOpen is bool
+      );
+    }
+
+    function isValidConversation(data, userId, conversationId) {
+      return isValidId(data.id)
+        && data.id == conversationId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && isValidLanguage(data.language)
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 2000
+        && data.lastMessagePreview is string
+        && data.lastMessagePreview.size() <= 240
+        && isValidProfileSnapshot(data.extractedProfile)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResponseMeta(meta) {
+      return meta == null || (
+        meta is map
+        && meta.keys().hasAll([
+          'responseType', 'shouldShowRecommendations', 'focusedCardId', 'language',
+          'engineMode', 'primaryNeeds', 'selectedCategories', 'followUpQuestions',
+          'recommendations', 'privacyNotice'
+        ])
+        && meta.keys().hasOnly([
+          'responseType', 'shouldShowRecommendations', 'focusedCardId', 'language',
+          'engineMode', 'primaryNeeds', 'selectedCategories', 'followUpQuestions',
+          'recommendations', 'privacyNotice'
+        ])
+        && meta.responseType is string && meta.responseType in ['recommendations', 'clarification', 'card_qa', 'alternatives']
+        && meta.shouldShowRecommendations is bool
+        && meta.focusedCardId is string && meta.focusedCardId.size() <= 128
+        && isValidLanguage(meta.language)
+        && meta.engineMode is string && meta.engineMode in ['gemini-ai', 'rule-based-fallback']
+        && meta.primaryNeeds is list && meta.primaryNeeds.size() <= 10 && (meta.primaryNeeds.size() == 0 || meta.primaryNeeds[0] is string)
+        && meta.selectedCategories is list && meta.selectedCategories.size() <= 7 && (meta.selectedCategories.size() == 0 || meta.selectedCategories[0] is string)
+        && meta.followUpQuestions is list && meta.followUpQuestions.size() <= 5 && (meta.followUpQuestions.size() == 0 || meta.followUpQuestions[0] is string)
+        && meta.recommendations is list && meta.recommendations.size() <= 3 && (meta.recommendations.size() == 0 || meta.recommendations[0] is map)
+        && meta.privacyNotice is string && meta.privacyNotice.size() <= 300
+      );
+    }
+
+    function isValidMessage(data, userId, conversationId, messageId) {
+      return isValidId(data.id)
+        && data.id == messageId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.conversationId)
+        && data.conversationId == conversationId
+        && data.role is string && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 40
+        && data.sequence is int && data.sequence >= 0 && data.sequence <= 5000
+        && (data.role == 'user' ? data.responseMeta == null : isValidResponseMeta(data.responseMeta))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFavourite(data, userId, cardId) {
+      return isValidId(data.cardId)
+        && data.cardId == cardId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.savedAt is timestamp;
+    }
+
+    function isValidSavedRecommendation(data, userId, recId) {
+      return isValidId(data.id)
+        && data.id == recId
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.cardId)
+        && data.cardName is string && data.cardName.size() >= 1 && data.cardName.size() <= 160
+        && data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (data.suitabilityScore is int || data.suitabilityScore is float)
+        && data.suitabilityScore >= 0 && data.suitabilityScore <= 100
+        && data.matchSummary is string && data.matchSummary.size() <= 600
+        && data.reasons is list && data.reasons.size() <= 5 && (data.reasons.size() == 0 || data.reasons[0] is string)
+        && data.conversationId is string && data.conversationId.size() <= 128
+        && data.savedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    // Private User Profile (PII isolated strictly to owner; no listing allowed)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll([
+          'uid', 'fullName', 'email', 'occupation', 'employmentType',
+          'monthlyIncome', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'uid', 'fullName', 'email', 'occupation', 'employmentType',
+          'monthlyIncome', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'occupation', 'employmentType', 'monthlyIncome', 'preferredLanguage', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'preferredLanguage', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // Saved Conversations
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'id', 'userId', 'title', 'language', 'messageCount',
+            'lastMessagePreview', 'extractedProfile', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'id', 'userId', 'title', 'language', 'messageCount',
+            'lastMessagePreview', 'extractedProfile', 'createdAt', 'updatedAt'
+          ])
+          && isValidConversation(incoming(), userId, conversationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExistsAfter(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && isValidConversation(incoming(), userId, conversationId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && userExists(userId)
+          && (
+            // Action: Rename conversation
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+            ||
+            // Action: Append/update messages & profile snapshot
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'language', 'messageCount', 'lastMessagePreview', 'extractedProfile', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) && userExists(userId);
+
+        // Conversation Messages Subcollection
+        match /messages/{messageId} {
+          allow get: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+          allow list: if isOwner(userId) && existing().userId == request.auth.uid && existing().conversationId == conversationId;
+
+          allow create: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && incoming().keys().hasAll([
+              'id', 'userId', 'conversationId', 'role', 'content',
+              'timestampLabel', 'sequence', 'responseMeta', 'createdAt'
+            ])
+            && incoming().keys().hasOnly([
+              'id', 'userId', 'conversationId', 'role', 'content',
+              'timestampLabel', 'sequence', 'responseMeta', 'createdAt'
+            ])
+            && isValidMessage(incoming(), userId, conversationId, messageId)
+            && incoming().createdAt == request.time
+            && conversationExistsAfter(userId, conversationId);
+
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(conversationId) && isValidId(messageId) && isOwner(userId);
+        }
+      }
+
+      // User Favourites
+      match /favourites/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && incoming().keys().hasAll(['cardId', 'userId', 'savedAt'])
+          && incoming().keys().hasOnly(['cardId', 'userId', 'savedAt'])
+          && isValidFavourite(incoming(), userId, cardId)
+          && incoming().savedAt == request.time
+          && userExistsAfter(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+      }
+
+      // User Bookmarked AI Recommendations
+      match /savedRecommendations/{recId} {
+        allow get: if isValidId(userId) && isValidId(recId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(recId)
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'id', 'userId', 'cardId', 'cardName', 'bankName', 'category',
+            'suitabilityScore', 'matchSummary', 'reasons', 'conversationId', 'savedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'id', 'userId', 'cardId', 'cardName', 'bankName', 'category',
+            'suitabilityScore', 'matchSummary', 'reasons', 'conversationId', 'savedAt'
+          ])
+          && isValidSavedRecommendation(incoming(), userId, recId)
+          && incoming().savedAt == request.time
+          && userExistsAfter(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(recId) && isOwner(userId);
+      }
+    }
+  }
+}
